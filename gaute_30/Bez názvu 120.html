@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GAUTE Reality: 30 let Brna</title>
+    <style>
+        body { margin: 0; background: #050a14; color: white; font-family: 'Segoe UI', Arial, sans-serif; display: flex; justify-content: center; align-items: center; height: 100vh; overflow: hidden; }
+        #game-container { position: relative; width: 660px; height: 100vh; background-color: #5d94cc; transition: background-color 2.5s ease-in-out; overflow: hidden; border-left: 2px solid #333; border-right: 2px solid #333; }
+        
+        /* ABSOLUTNÍ SKRYTÍ KURZORU */
+        #game-container.playing, #game-container.playing canvas { cursor: none !important; }
+        #game-container.night { background-color: #050a14; }
+        
+        /* EFEKT PULZOVÁNÍ MAGNETU */
+        @keyframes magnet-glow {
+            0% { box-shadow: inset 0 0 20px rgba(0, 242, 255, 0.2), 0 0 10px #333; }
+            50% { box-shadow: inset 0 0 60px rgba(0, 242, 255, 0.6), 0 0 10px #333; }
+            100% { box-shadow: inset 0 0 20px rgba(0, 242, 255, 0.2), 0 0 10px #333; }
+        }
+        .magnet-active-effect { animation: magnet-glow 0.6s infinite !important; }
+
+        #flash-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1000; opacity: 0; background: white; }
+        .flash-active { animation: lightning 0.8s ease-out; }
+        .flash-red { animation: error-flash 0.4s ease-out 2; background: red; }
+        @keyframes lightning { 0%, 20%, 40%, 60%, 80%, 100% { opacity: 0; } 10%, 30%, 50% { opacity: 0.9; } }
+        @keyframes error-flash { 0%, 100% { opacity: 0; } 50% { opacity: 0.5; } }
+
+        canvas { display: block; width: 100%; height: 100%; background: transparent; }
+        .overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(5, 10, 20, 0.95); display: flex; justify-content: center; align-items: center; z-index: 9999; cursor: auto; }
+        .dialog-box { background: white; color: #1a2b4a; padding: 25px; border-radius: 20px; border: 5px solid #98cb3c; width: 85%; text-align: center; box-shadow: 0 10px 50px black; }
+        
+        .gaute-logo-box { background-color: #1a2b4a; padding: 20px 40px; text-align: center; display: inline-block; margin-bottom: 10px; border-radius: 5px; }
+        .logo-main { color: white; font-family: "Arial Black", sans-serif; font-size: 60px; font-weight: 900; position: relative; }
+        .g-green-mark { position: absolute; left: 6px; top: 28px; width: 14px; height: 7px; background-color: #98cb3c; transform: skewY(-25deg); }
+        .logo-sub { color: white; font-family: Arial, sans-serif; font-size: 20px; font-weight: bold; letter-spacing: 12px; border-top: 2px solid rgba(255,255,255,0.2); margin-top: 5px; }
+
+        #start-btn, .action-btn { background: #98cb3c; color: white; border: none; padding: 15px 40px; border-radius: 50px; cursor: pointer; font-weight: bold; font-size: 20px; margin-top: 10px; box-shadow: 0 4px 0 #7fb02a; }
+        #ui { position: absolute; top: 20px; left: 20px; font-size: 27px; font-weight: 800; z-index: 10; pointer-events: none; text-shadow: 2px 2px 4px black; }
+        #pause-btn { pointer-events: auto; background: #1a2b4a; color: #98cb3c; border: 3px solid #98cb3c; padding: 10px 25px; border-radius: 15px; cursor: pointer; font-weight: 900; font-size: 20px; margin-top: 15px; display: none; line-height: 1.2; text-align: center; }
+        
+        #countText { font-size: 140px; font-weight: 900; color: #98cb3c; margin-top: 5px; }
+        .celebration-text { font-size: 28px; font-weight: 800; color: white; letter-spacing: 2px; margin-top: 5px; }
+        
+        .leaderboard-table { width: 100%; margin-top: 15px; border-collapse: collapse; color: #333; font-size: 12px; }
+        .leaderboard-table td { padding: 5px; border-bottom: 1px solid #eee; text-align: center; }
+        #name-input { padding: 10px; border: 2px solid #98cb3c; border-radius: 10px; font-size: 18px; margin-top: 10px; text-align: center; width: 80%; }
+        .points-table { width: 100%; font-size: 11px; border-collapse: collapse; margin-top: 10px; color: #333; }
+        .points-table td { padding: 4px; border-bottom: 1px solid #eee; text-align: left; }
+    </style>
+</head>
+<body>
+<div id="game-container" class="day">
+    <div id="flash-overlay"></div>
+    <div id="ui">
+        <div style="color: #98cb3c;">SKÓRE: <span id="scoreVal">0</span></div>
+        <div style="color: #ff4d4d;">ŽIVOTY: <span id="livesVal">5</span></div>
+        <button id="pause-btn">PAUZA<br><span style="font-size: 12px; font-weight: normal;">klávesa P</span></button>
+    </div>
+
+    <div id="start-screen" class="overlay">
+        <div class="dialog-box">
+            <img src="Logo_GAUTE.png" alt="GAUTE REALITY" style="width: 350px; height: auto; margin-bottom: 15px;">
+            <p style="color: #1a2b4a; font-weight: bold; margin: 5px 0;">30 let v Brně.</p>
+            <div style="text-align: left; background: #f9f9f9; padding: 12px; border-radius: 12px; margin: 10px 0; color: #444; font-size: 13px;">
+                • 🎯 Nasbírejte body a neztraťte kuličky hrášku!
+                <table class="points-table">
+                    <tr><td>🟢 Hrášek: <b>1b</b></td><td>🏠 Dům: <b>5b</b></td><td>🟦 Logo: <b>3b</b></td></tr>
+                    <tr><td>🏢 Byt. dům: <b>10b</b></td><td>🟥 BRNO: <b>4b</b></td><td>🐊 Krokodýl: <b>20b</b></td></tr>
+                    <tr><td>🚋 Šalina: <b>5b</b></td><td>🟡 Zlatý hrášek: <b>+1 život</b></td><td>🧲 Magnet: <b>Náhodný výskyt</b></td></tr>
+                </table>
+            </div>
+            <button id="start-btn">START HRY</button>
+        </div>
+    </div>
+
+    <div id="intro-screen" class="overlay" style="display:none">
+        <div style="text-align: center;">
+            <img src="Logo_GAUTE.png" alt="GAUTE REALITY" style="width: 350px; height: auto; margin-bottom: 10px;">
+            <div class="celebration-text">Slavíme 30 let</div>
+            <div id="countText">3</div>
+        </div>
+    </div>
+
+    <div id="end-screen" class="overlay" style="display: none;">
+        <div class="dialog-box">
+            <h2 style="margin:0; color:#1a2b4a;">Konec hry!</h2>
+            <div id="finalScore" style="font-size: 50px; font-weight: 900; color: #98cb3c;">0</div>
+            <div id="input-zone">
+                <input type="text" id="name-input" placeholder="Tvé jméno..." maxlength="12"><br>
+                <button class="action-btn" id="save-btn">ULOŽIT VÝSLEDEK</button>
+            </div>
+            <div id="leaderboard-zone" style="display:none">
+                <h3 style="color:#1a2b4a; margin:10px 0;">🏆 Síň slávy</h3>
+                <table class="leaderboard-table" id="leaderboard-body"></table>
+                <button class="action-btn" onclick="location.reload()">HRÁT ZNOVU</button>
+            </div>
+        </div>
+    </div>
+    <canvas id="gameCanvas"></canvas>
+</div>
+
+<script>
+    const canvas = document.getElementById('gameCanvas'); const ctx = canvas.getContext('2d');
+    const container = document.getElementById('game-container'); const flashOverlay = document.getElementById('flash-overlay');
+    const pauseBtn = document.getElementById('pause-btn');
+
+    let score = 0, lives = 5, gameActive = false, isPaused = false, magnetTimer = 0;
+    let items = [], bullets = [], particles = [], clouds = [], stars = [], popups = [];
+    let isNight = false, lastShot = Date.now() - 3000, mouseX = 330, sunAngle = 0, franticFlashTimer = 0;
+    let locks = { dragon: {}, firework: {}, azTower: {} };
+    let nextMagnetScore = Math.floor(Math.random() * 180) + 15; 
+
+    const basket = { x: 270, width: 130, height: 15 };
+    const gauteWindows = Array(20).fill().map(() => ({ lit: Math.random() > 0.5 }));
+    
+    const gameMusic = new Audio('GAUTE_popcorn.mp3'); gameMusic.loop = true; gameMusic.volume = 0.4;
+    const tramPassAudio = new Audio('salina.mp3'); tramPassAudio.loop = true;
+    const tramBellAudio = new Audio('salina_zvoni.m4a');
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+    function playF1Beep(f, d) {
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const o = audioCtx.createOscillator(); const g = audioCtx.createGain();
+        o.type = 'square'; o.frequency.setValueAtTime(f, audioCtx.currentTime);
+        g.gain.setValueAtTime(0.15, audioCtx.currentTime); g.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + d);
+        o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + d);
+    }
+
+    function playTone(f, t='sine', d=0.1, v=0.05) {
+        if (isPaused || audioCtx.state === 'suspended') return;
+        const o = audioCtx.createOscillator(); const g = audioCtx.createGain();
+        o.type = t; o.frequency.setValueAtTime(f, audioCtx.currentTime);
+        g.gain.setValueAtTime(v, audioCtx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + d);
+        o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + d);
+    }
+
+    const sounds = {
+        pea:()=>playTone(880), gaute:()=>playTone(440,'triangle'), brno:()=>playTone(523,'triangle'),
+        house:()=> {playTone(330); playTone(660);}, apt:()=> {playTone(220,'square',0.3); playTone(440,'square',0.3);},
+        fanfare:()=>[523,659,783,1046].forEach((f,i)=>setTimeout(()=>playTone(f,'sine',0.5,0.1),i*150)),
+        fail:()=>playTone(60,'sawtooth',1,0.2), shot:()=> {playTone(80,'sawtooth',0.4,0.1); playTone(40,'sine',0.6,0.15);},
+        tramBell:()=> { tramBellAudio.currentTime = 0; tramBellAudio.play().catch(()=>{}); },
+        lifeUp:()=> { playTone(1046, 'sine', 0.2); setTimeout(()=>playTone(1318, 'sine', 0.3), 100); },
+        magnet:()=> {
+            if (audioCtx.state === 'suspended') return;
+            const o = audioCtx.createOscillator(); const g = audioCtx.createGain();
+            o.type = 'sawtooth'; o.frequency.setValueAtTime(100, audioCtx.currentTime);
+            o.frequency.exponentialRampToValueAtTime(300, audioCtx.currentTime + 0.5);
+            g.gain.setValueAtTime(0.08, audioCtx.currentTime); g.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 0.5);
+            o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + 0.5);
+        }
+    };
+
+    function playExplosionSound() {
+        if (isPaused) return;
+        const b = audioCtx.createBuffer(1, audioCtx.sampleRate * 1.2, audioCtx.sampleRate); const d = b.getChannelData(0);
+        for (let i = 0; i < b.length; i++) d[i] = Math.random() * 2 - 1;
+        const n = audioCtx.createBufferSource(); n.buffer = b;
+        const f = audioCtx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(600, audioCtx.currentTime);
+        const g = audioCtx.createGain(); g.gain.setValueAtTime(1.0, audioCtx.currentTime); g.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 1.0);
+        n.connect(f); f.connect(g); g.connect(audioCtx.destination); n.start(); n.stop(audioCtx.currentTime + 1.2);
+    }
+
+    function createFirework(x, y) {
+        playExplosionSound();
+        for (let i = 0; i < 50; i++) {
+            const a = Math.random() * Math.PI * 2, s = 1 + Math.random() * 5;
+            particles.push({ x, y, vx: Math.cos(a)*s, vy: Math.sin(a)*s, life: 1.0, color: `hsl(${Math.random()*360},100%,50%)` });
+        }
+    }
+
+    function triggerFlash(type) {
+        flashOverlay.className = ''; void flashOverlay.offsetWidth;
+        flashOverlay.classList.add(type === 'red' ? 'flash-red' : 'flash-active');
+    }
+
+    function spawnPopup(x, y, val, color="#98cb3c") { popups.push({ x, y, vy: -4, val, life: 1.0, color }); }
+
+    function resize() {
+        canvas.width = 660; canvas.height = window.innerHeight;
+        clouds = []; for(let i=0; i<5; i++) clouds.push({ x: Math.random()*canvas.width, y: Math.random()*(canvas.height/3), w: 70, h: 30, s: 0.12 });
+        stars = []; for(let i=0; i<50; i++) stars.push({ x: Math.random()*canvas.width, y: Math.random()*(canvas.height/2), r: 1.3 });
+    }
+    window.addEventListener('resize', resize); resize();
+    window.addEventListener('mousemove', (e) => { const r = canvas.getBoundingClientRect(); mouseX = e.clientX - r.left; });
+    window.addEventListener('mousedown', () => { if(gameActive && !isPaused) shoot(); });
+    window.addEventListener('keydown', (e) => { if (e.code === 'KeyP') togglePause(); if ((e.code === 'Space' || e.code === 'Enter') && gameActive && !isPaused) shoot(); });
+    
+    function shoot() {
+        const now = Date.now();
+        if(now - lastShot > 3000) { sounds.shot(); bullets.push({ x: basket.x + 65, y: canvas.height - 85 }); lastShot = now; }
+    }
+
+    function spawn() {
+        if (!gameActive || isPaused) { setTimeout(spawn, 500); return; }
+        const r = Math.random(); let type = 'pea';
+        if (r < 0.06) type = 'apt'; else if (r < 0.12) type = 'house'; else if (r < 0.20) type = 'brno'; else if (r < 0.32) type = 'gaute';
+        items.push({ x: Math.random()*(canvas.width-80)+40, y: -50, speed: 3.5+(score/300), type, sinT: 0 });
+        setTimeout(spawn, Math.max(350, 1100-(score*0.7)));
+    }
+
+    function drawDetailedItem(it) {
+        ctx.save(); ctx.translate(it.x, it.y);
+        if (it.type === 'pea') { ctx.fillStyle = "#98cb3c"; ctx.beginPath(); ctx.arc(0, 0, 11, 0, 7); ctx.fill(); }
+        else if (it.type === 'goldenPea') { ctx.shadowBlur = 15; ctx.shadowColor = "gold"; ctx.fillStyle = "gold"; ctx.beginPath(); ctx.arc(0, 0, 13, 0, 7); ctx.fill(); }
+        else if (it.type === 'magnet') { 
+            ctx.lineWidth = 6; ctx.strokeStyle = "red"; ctx.beginPath(); ctx.arc(0, 0, 15, Math.PI, 0); ctx.stroke();
+            ctx.strokeStyle = "silver"; ctx.beginPath(); ctx.moveTo(-15, 0); ctx.lineTo(-15, 8); ctx.moveTo(15, 0); ctx.lineTo(15, 8); ctx.stroke();
+        }
+        else if (it.type === 'gaute' || it.type === 'brno') { ctx.fillStyle = it.type === 'gaute' ? "#4dabff" : "#e63946"; ctx.fillRect(-25, -12, 50, 24); ctx.fillStyle = "white"; ctx.font = "bold 10px Arial"; ctx.textAlign="center"; ctx.fillText(it.type.toUpperCase(), 0, 4); }
+        else if (it.type === 'gaute30') { ctx.fillStyle = "#4dabff"; ctx.fillRect(-40, -15, 120, 40); ctx.fillStyle = "white"; ctx.font = "bold 16px Arial"; ctx.textAlign="center"; ctx.fillText("GAUTE 30", 20, 12); }
+        else { ctx.fillStyle = "#bdc3c7"; ctx.fillRect(-15, -35, 30, 70); ctx.fillStyle = "#1a2b4a"; for(let r=0; r<4; r++){ ctx.fillRect(-10, -30+r*15, 6, 6); ctx.fillRect(4, -30+r*15, 6, 6); } }
+        ctx.restore();
+    }
+
+    let tram = { x: -400, active: false, speed: 3.2, timer: 100 }, dragon = { x: -200, y: 120, active: false, speed: 2.5 };
+
+    function loop() {
+        if (!gameActive || isPaused) return;
+        if (franticFlashTimer > 0) franticFlashTimer--;
+
+        // LOGIKA MAGNETU: Zvuk a pulzování
+        if (magnetTimer > 0) {
+            magnetTimer--;
+            container.classList.add('magnet-active-effect');
+            if (magnetTimer % 45 === 0) sounds.magnet();
+        } else {
+            container.classList.remove('magnet-active-effect');
+        }
+
+        let newIsNight = Math.floor(score / 100) % 2 === 1;
+        if (newIsNight !== isNight) { isNight = newIsNight; container.className = isNight ? 'night playing' : 'day playing'; }
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        
+        if(!isNight) { 
+            ctx.save(); ctx.translate(580, 80); sunAngle += 0.02; const p = 1 + Math.sin(Date.now()/300)*0.1;
+            ctx.shadowColor = "yellow"; ctx.shadowBlur = 25; ctx.strokeStyle = "rgba(255, 215, 0, 0.7)"; ctx.lineWidth = 5;
+            ctx.rotate(sunAngle); for (let i = 0; i < 12; i++) { ctx.beginPath(); ctx.moveTo(45*p, 0); ctx.lineTo(65*p, 0); ctx.stroke(); ctx.rotate(Math.PI / 6); }
+            ctx.fillStyle = "#FFD700"; ctx.beginPath(); ctx.arc(0, 0, 35*p, 0, 7); ctx.fill(); ctx.restore();
+        } else { 
+            ctx.fillStyle = "white"; stars.forEach(s => { ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 7); ctx.fill(); s.y+=0.15; if(s.y>canvas.height) s.y=0; }); 
+            ctx.save(); const t = Date.now()/1000; const dx = Math.sin(t)*5, dy = Math.cos(t*0.7)*3;
+            ctx.translate(580+dx, 100+dy); ctx.shadowColor = "#ffffff"; ctx.shadowBlur = 30; ctx.fillStyle = "#f0f0ff";
+            ctx.beginPath(); ctx.arc(0, 0, 35, 0, Math.PI*2); ctx.fill(); ctx.restore();
+        }
+        
+        ctx.fillStyle = isNight ? "#1a2030" : "rgba(10, 20, 45, 0.8)"; ctx.fillRect(40, canvas.height-140, 70, 140);
+        ctx.fillStyle = isNight ? "#1a233b" : "rgba(40,40,80,0.8)"; ctx.beginPath(); ctx.moveTo(540, canvas.height); ctx.lineTo(560, canvas.height-280); ctx.lineTo(580, canvas.height); ctx.fill();
+        ctx.fillStyle = "#98cb3c"; ctx.fillRect(555, canvas.height-(280*((score%500)/500)), 10, 280*((score%500)/500));
+        ctx.fillStyle = isNight ? "#25314d" : "rgba(15, 25, 45, 1)"; ctx.fillRect(260, canvas.height-400, 180, 400);
+        gauteWindows.forEach((w, i) => { if(Math.random()<0.005) w.lit = !w.lit; ctx.fillStyle = w.lit ? "yellow" : (isNight ? "rgba(255,225,0,0.1)" : "rgba(255,255,255,0.1)"); ctx.fillRect(280+(i%4)*40, canvas.height-360+Math.floor(i/4)*60, 25, 35); });
+        
+        ctx.save();
+        let showLogo = franticFlashTimer > 0 ? (Math.floor(Date.now() / 50) % 2 === 0) : true;
+        if (showLogo) { ctx.shadowBlur = (isNight || franticFlashTimer > 0) ? 25 : 0; ctx.shadowColor = "#98cb3c"; ctx.fillStyle = (isNight || franticFlashTimer > 0) ? "#98cb3c" : "white"; ctx.font = "bold 26px Arial Black"; ctx.fillText("GAUTE 30", 280, canvas.height-415); }
+        ctx.restore();
+        
+        if (tram.active) {
+            if (tramPassAudio.paused) tramPassAudio.play().catch(()=>{});
+            tram.x += tram.speed; ctx.fillStyle = "#d00000"; ctx.beginPath(); ctx.roundRect(tram.x, canvas.height-180, 260, 50, 10); ctx.fill();
+            ctx.fillStyle = "#e0f7fa"; for(let j=0; j<4; j++) ctx.fillRect(tram.x + 20 + j*60, canvas.height-175, 45, 25);
+            ctx.strokeStyle = "#333"; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(tram.x+130, canvas.height-180); ctx.lineTo(tram.x+110, canvas.height-200); ctx.lineTo(tram.x+150, canvas.height-200); ctx.stroke();
+            ctx.fillStyle = "white"; ctx.font = "bold 13px Arial"; ctx.fillText("30 LET V BRNĚ", tram.x+65, canvas.height-137); 
+            if (tram.x > canvas.width) { tram.active = false; tramPassAudio.pause(); tramPassAudio.currentTime = 0; tram.timer = 1500 + Math.random()*2000; }
+        } else if(--tram.timer <= 0) { tram.active = true; tram.x = -300; }
+
+        let mFire = 150 + Math.floor(Math.max(0, (score-150)/200)) * 200;
+        if (score >= 150 && !locks.firework[mFire]) { createFirework(330, 200); items.push({ x: 330, y: -50, type: 'gaute30', speed: 2.2, sinT: 0 }); locks.firework[mFire] = true; }
+        
+        if (score >= nextMagnetScore) {
+            items.push({ x: Math.random()*600+30, y: -50, type: 'magnet', speed: 3 });
+            let currentInterval = Math.floor(score / 200);
+            nextMagnetScore = (currentInterval + 1) * 200 + Math.floor(Math.random() * 190) + 5; 
+        }
+
+        if (score >= 500 && !locks.azTower[500]) { createFirework(560, canvas.height-280); for(let k=0; k<3; k++) items.push({ x: 560, y: canvas.height-280, type: 'goldenPea', speed: 4, vx: (Math.random()-0.5)*15, vy: -10, sinT: Math.random()*10 }); locks.azTower[500] = true; }
+
+        if(dragon.active) { dragon.x += dragon.speed; ctx.save(); ctx.translate(dragon.x, 120); ctx.scale(2, 2); ctx.fillStyle = "#2ecc71"; ctx.beginPath(); ctx.moveTo(0, 5); ctx.lineTo(40, 5); ctx.lineTo(45, 0); ctx.lineTo(120, 10); ctx.lineTo(0, 15); ctx.fill(); ctx.restore(); if(dragon.x > canvas.width+150) dragon.active = false; }
+        
+        basket.x = Math.max(0, Math.min(canvas.width - 130, mouseX - 65));
+        ctx.save(); ctx.shadowColor = magnetTimer > 0 ? "cyan" : "#98cb3c"; ctx.shadowBlur = 15; ctx.fillStyle = "#98cb3c"; ctx.fillRect(basket.x, canvas.height-80, 130, 15); ctx.restore();
+        const rRatio = Math.min(1, (Date.now()-lastShot)/3000); ctx.fillStyle = rRatio === 1 ? "#00f2ff" : "#555"; ctx.fillRect(basket.x, canvas.height-62, 130 * rRatio, 4);
+
+        for (let b = bullets.length - 1; b >= 0; b--) {
+            bullets[b].y -= 12; ctx.fillStyle = "#98cb3c"; ctx.fillRect(bullets[b].x-2, bullets[b].y, 4, 18);
+            let hit = false;
+            if(dragon.active && Math.abs(bullets[b].x-(dragon.x+100))<120 && Math.abs(bullets[b].y-120)<40) { score+=20; spawnPopup(dragon.x+100, 120, 20); dragon.active=false; bullets.splice(b,1); sounds.fanfare(); hit=true; }
+            if(!hit && tram.active && bullets[b].x > tram.x && bullets[b].x < tram.x + 260 && bullets[b].y > canvas.height - 180 && bullets[b].y < canvas.height - 130) { score+=5; spawnPopup(bullets[b].x, bullets[b].y, 5); sounds.tramBell(); franticFlashTimer = 120; bullets.splice(b,1); hit=true; }
+            if(!hit) {
+                for (let i = items.length - 1; i >= 0; i--) {
+                    if (Math.abs(bullets[b].x - items[i].x) < 40 && Math.abs(bullets[b].y - items[i].y) < 40) {
+                        if (items[i].type === 'goldenPea' || items[i].type === 'magnet') continue;
+                        let v = {pea:1, gaute:3, brno:4, house:5, apt:10, gaute30:30}[items[i].type] || 0;
+                        score += v; spawnPopup(items[i].x, items[i].y, "+"+v); if(sounds[items[i].type]) sounds[items[i].type](); items.splice(i, 1); bullets.splice(b, 1); hit = true; break;
+                    }
+                }
+            }
+            if(!hit && bullets[b] && bullets[b].y < 0) bullets.splice(b,1);
+        }
+        
+        particles.forEach((p, i) => { p.x+=p.vx; p.y+=p.vy; p.vy+=0.05; p.life-=0.015; if(p.life>0){ ctx.fillStyle=p.color; ctx.globalAlpha=p.life; ctx.beginPath(); ctx.arc(p.x,p.y,3,0,7); ctx.fill(); ctx.globalAlpha=1; } else particles.splice(i,1); });
+        popups.forEach((p, i) => { p.y+=p.vy; p.vy+=0.2; p.life-=0.02; if(p.life>0){ ctx.save(); ctx.globalAlpha=p.life; ctx.fillStyle=p.color||"#98cb3c"; ctx.beginPath(); ctx.arc(p.x,p.y,18,0,7); ctx.fill(); ctx.fillStyle="white"; ctx.font="bold 12px Arial"; ctx.textAlign="center"; ctx.fillText(p.val, p.x, p.y+5); ctx.restore(); } else popups.splice(i,1); });
+        
+        for (let i = items.length - 1; i >= 0; i--) {
+            let it = items[i];
+            if (magnetTimer > 0 && it.type !== 'goldenPea' && it.type !== 'magnet') { 
+                it.x += (basket.x + 65 - it.x) * 0.12; it.y += (canvas.height - 80 - it.y) * 0.12;
+            } else {
+                if(it.type==='gaute30') it.x += Math.sin(it.sinT+=0.07)*7;
+                if(it.type==='goldenPea') { it.x += it.vx + Math.sin(it.sinT+=0.2)*10; it.vy += 0.15; it.y += it.vy; if(it.x < 0 || it.x > canvas.width) it.vx *= -1; }
+                else { it.y += it.speed; }
+            }
+            drawDetailedItem(it);
+            if(it.y > canvas.height-100 && it.y < canvas.height-50 && it.x > basket.x-25 && it.x < basket.x+155) {
+                if (it.type === 'magnet') { magnetTimer = 480; sounds.magnet(); spawnPopup(it.x, it.y, "MAGNET", "cyan"); }
+                else if (it.type === 'goldenPea') { lives++; sounds.lifeUp(); spawnPopup(it.x, it.y, "+1 ŽIVOT", "gold"); } 
+                else { let v = {pea:1, gaute:3, brno:4, house:5, apt:10, gaute30:30}[it.type] || 0; score += v; spawnPopup(it.x, it.y, "+"+v); if(it.type==='gaute30'){triggerFlash('white'); sounds.fanfare();} else if(sounds[it.type]) sounds[it.type](); }
+                items.splice(i,1);
+            } else if(it.y > canvas.height) { if(it.type==='pea'){ lives--; triggerFlash('red'); sounds.fail(); if(lives<=0) { gameActive=false; endGame(); } } items.splice(i,1); }
+        }
+        document.getElementById('scoreVal').innerText = score; document.getElementById('livesVal').innerText = lives;
+        if(gameActive) requestAnimationFrame(loop);
+    }
+
+    function endGame() {
+        container.classList.remove('playing'); container.classList.remove('magnet-active-effect'); pauseBtn.style.display='none'; 
+        tramPassAudio.pause(); gameMusic.pause(); 
+        document.getElementById('finalScore').innerText = score;
+        document.getElementById('end-screen').style.display='flex';
+    }
+
+    function togglePause() {
+        if (!gameActive) return; isPaused = !isPaused; 
+        pauseBtn.innerHTML = isPaused ? 'POKRAČOVAT<br><span style="font-size: 12px; font-weight: normal;">klávesa P</span>' : 'PAUZA<br><span style="font-size: 12px; font-weight: normal;">klávesa P</span>';
+        if(isPaused) {
+            container.classList.remove('playing');
+            container.classList.remove('magnet-active-effect');
+            gameMusic.pause(); 
+            tramPassAudio.pause();
+        } else {
+            container.classList.add('playing');
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            gameMusic.play().catch(()=>{}); 
+            if (tram.active) tramPassAudio.play().catch(()=>{}); 
+            requestAnimationFrame(loop);
+        }
+    }
+
+    document.getElementById('start-btn').addEventListener('click', () => {
+        document.getElementById('start-screen').style.display = 'none'; document.getElementById('intro-screen').style.display = 'flex';
+        let t = 3; const intr = setInterval(() => { if(t > 0) { playF1Beep(400, 0.15); document.getElementById('countText').innerText=t; t--; } else if(t === 0) { playF1Beep(1000, 0.5); document.getElementById('countText').innerText="START!"; t--; } else { clearInterval(intr); document.getElementById('intro-screen').style.display='none'; pauseBtn.style.display='block'; container.classList.add('playing'); audioCtx.resume(); gameMusic.play().catch(()=>{}); gameActive=true; spawn(); loop(); } }, 1000);
+    });
+    document.getElementById('save-btn').addEventListener('click', () => {
+        const n = document.getElementById('name-input').value.trim() || "Anonym"; let hs = JSON.parse(localStorage.getItem('gaute_scores') || '[]');
+        const now = new Date(); hs.push({ name: n, score, date: now.toLocaleDateString() + " " + now.getHours() + ":" + (now.getMinutes()<10?'0':'') + now.getMinutes() });
+        hs.sort((a, b) => b.score - a.score); hs = hs.slice(0, 5); localStorage.setItem('gaute_scores', JSON.stringify(hs));
+        document.getElementById('input-zone').style.display = 'none'; document.getElementById('leaderboard-zone').style.display = 'block';
+        document.getElementById('leaderboard-body').innerHTML = hs.map((item, idx) => `<tr><td>${idx+1}.</td><td>${item.name}</td><td><b>${item.score}</b></td><td>${item.date}</td></tr>`).join('');
+    });
+    pauseBtn.addEventListener('click', togglePause);
+</script>
+</body>
+</html>
